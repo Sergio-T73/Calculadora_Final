@@ -1,0 +1,21 @@
+name: CI
+on: [push]
+jobs:
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install
+        run: |
+          pip install flet fpdf2 python-dateutil
+      - name: Build
+        run: |
+          flet build apk
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiAppLaboral
+          path: build/apk/*.apk
