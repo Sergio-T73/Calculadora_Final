@@ -2,102 +2,104 @@ import flet as ft
 from fpdf import FPDF
 import datetime
 from dateutil.relativedelta import relativedelta
-# Importamos 'os' para manejar rutas de carpetas y archivos en el sistema
 import os 
-# Importamos 'sys' para detectar si estamos en Windows, Mac o Android
 import sys 
+
+# ======================================================================================
+# CONFIGURACIÓN ANUAL (VARIABLES GLOBALES)
+# ======================================================================================
+# Aquí defines el salario mínimo oficial. Al cambiarlo aquí, actualizará automáticamente 
+# la interfaz y los cálculos matemáticos de toda la aplicación. ¡Ideal para 2027!
+SALARIO_MINIMO_ACTUAL = 348.12
 
 def main(page: ft.Page):
     # ======================================================================================
-    # CONFIGURACIÓN ESTÉTICA GLOBAL
+    # CONFIGURACIÓN ESTÉTICA GLOBAL DE LA PÁGINA
+    # Aquí definimos cómo se verá la "ventana" de nuestra aplicación.
     # ======================================================================================
-    # Título de la ventana (visible en PC)
-    page.title = "Calculadora Laboral Pro - SG"
-    # Adopta el modo claro/oscuro del sistema
-    page.theme_mode = ft.ThemeMode.SYSTEM
-    # Dimensiones para emular la vista de un celular
-    page.window_width = 400
-    page.window_height = 800
-    # Permite hacer scroll si el contenido sobrepasa la pantalla
-    page.scroll = ft.ScrollMode.AUTO
-    # Margen interior general
-    page.padding = 20
-    # Color de fondo general de la aplicación (Gris azulado)
-    page.bgcolor = "#e8eef1" 
-    # Color uniforme para los bordes de las cajas de texto
-    COLOR_BORDE = "#90a4ae" 
+    page.title = "Calculadora Laboral Pro - SG" # Título de la app.
+    page.theme_mode = ft.ThemeMode.SYSTEM # Se adapta si el celular está en modo oscuro o claro.
+    page.window_width = 400 # Ancho base.
+    page.window_height = 800 # Alto base.
+    page.scroll = ft.ScrollMode.AUTO # Permite deslizar hacia abajo si no cabe en pantalla.
+    page.padding = 20 # Da un margen en las orillas para que no se vea amontonado.
+    page.bgcolor = "#e8eef1" # Color gris/azul clarito de fondo.
+    COLOR_BORDE = "#90a4ae" # Color uniforme para los bordes de las cajitas de texto.
 
     # ======================================================================================
-    # LÓGICA DE ACTUALIZACIÓN MATEMÁTICA
+    # LÓGICA MATEMÁTICA Y ACTUALIZACIÓN EN TIEMPO REAL
+    # Esta función hace toda la magia. Se dispara sola cada vez que escribes algo en la app.
     # ======================================================================================
     def actualizar_todo(e=None):
         try:
-            # Convierte las fechas de texto a objetos "datetime" para poder restarlas
+            # 1. Convierte el texto que el usuario escribe (DD/MM/AAAA) en un formato de "Tiempo" real de Python.
             inicio = datetime.datetime.strptime(ent_inicio.value, "%d/%m/%Y")
             fin = datetime.datetime.strptime(ent_fin.value, "%d/%m/%Y")
             
-            # Validación: La fecha de fin no puede ser menor a la de inicio
+            # 2. Control de seguridad: Evita que la fecha de baja sea anterior a la de ingreso.
             if fin < inicio:
                 lbl_anti_1.value = "¡ERROR DE FECHAS!"
                 lbl_anti_1.color = "red"
                 lbl_anti_2.value = "---"
                 res_txt.value = "[ALERTA]: Fecha incorrecta."
-                page.update()
-                return
+                page.update() # Refresca la pantalla para mostrar la alerta roja.
+                return # Corta la función aquí, no calcula nada más si las fechas están mal.
 
-            # Calcula la diferencia exacta en años, meses y días
+            # 3. Cálculo de antigüedad exacta usando la librería relativedelta.
             diff = relativedelta(fin, inicio)
             anios_completos = diff.years
             lbl_anti_1.value = f"Antigüedad: {diff.years}a, {diff.months}m, {diff.days}d"
             lbl_anti_1.color = None
             lbl_anti_2.value = f"Total: {(diff.years * 12) + diff.months} meses y {diff.days} días"
 
-            # Conversión de texto a número para el salario ingresado
-            monto = float(ent_monto.value or 0)
+            # 4. Cálculo del sueldo diario con base en si le pagan semanal, quincenal, etc.
+            monto = float(ent_monto.value or 0) # Si la cajita está vacía, asume 0 para no causar un error (crashear).
             frec = seg_pago.value
-            # Normalización del salario a "Sueldo Diario" según la frecuencia elegida
             sd = monto/30 if frec=="Mensual" else monto/15 if frec=="Quincenal" else monto/7 if frec=="Semanal" else monto
             lbl_sd_calculado.value = f"Sueldo Diario: ${sd:,.2f}"
 
-            # Recupera datos de los campos de texto o asigna '0' si están vacíos
+            # 5. Cálculos proporcionales (Salarios devengados, Aguinaldo, Vacaciones).
             sal_dev = float(ent_sal_devengados.value or 0)
-            
-            # Calcula cuántos días han pasado desde el 1 de enero del año de despido
-            dias_año = (fin - datetime.datetime(fin.year, 1, 1)).days + 1
+            dias_año = (fin - datetime.datetime(fin.year, 1, 1)).days + 1 # Extrae el día del año del 1 al 365.
             agui_base = float(ent_agui_empresa.value or 15)
-            # Regla de 3 para el aguinaldo proporcional
-            monto_aguinaldo = sd * ((dias_año * agui_base) / 365)
+            monto_aguinaldo = sd * ((dias_año * agui_base) / 365) # Regla de 3 para el aguinaldo proporcional.
 
-            # Cálculo de vacaciones y prima vacacional
             vac_dias = float(ent_vac_adeudo.value or 0)
             monto_vac = sd * vac_dias
             p_prima = float(ent_porc_prima.value or 25) / 100
             monto_p_vaca = monto_vac * p_prima
 
-            # Lógica para los 20 días: Se desactiva si es renuncia voluntaria
+            # 6. Reglas e indemnizaciones según el Motivo de Salida.
             motivo = combo_motivo.value
-            chk_20_dias.disabled = (motivo == "Renuncia Voluntaria")
-            if chk_20_dias.disabled: chk_20_dias.value = False
+            chk_20_dias.disabled = (motivo == "Renuncia Voluntaria") # Bloquea la casilla de 20 días si es renuncia.
+            if chk_20_dias.disabled: chk_20_dias.value = False # Apaga la palomita por fuerza mayor.
 
-            # Cálculos de indemnizaciones según el motivo de salida
+            # Asignación de montos legales (20 días y 90 días).
             monto_20_dias = (anios_completos * 20 * sd) if (chk_20_dias.value and motivo != "Renuncia Voluntaria") else 0
             monto_90 = sd * 90 if motivo == "Despido Injustificado" else 0
 
-            # Cálculo de la Prima de Antigüedad (Topada a 2 salarios mínimos)
-            smin = float(ent_smin.value or 315.04)
-            base_prima = sd if sd < (smin * 2) else (smin * 2)
+            # 7. Cálculo de Prima de Antigüedad topada a 2 Salarios Mínimos.
+            smin = float(ent_smin.value or SALARIO_MINIMO_ACTUAL) # Usa la variable global si por error borran la caja.
+            base_prima = sd if sd < (smin * 2) else (smin * 2) # Tope de Ley.
             dias_prima = anios_completos * 12
             
-            # Condicionante: En renuncia, solo se paga si tiene 15 años o más
+            # En renuncia voluntaria, se pagan los 12 días solo si tiene 15 años o más.
             if motivo == "Renuncia Voluntaria":
                 monto_prima_anti = (dias_prima * base_prima) if anios_completos >= 15 else 0.0
             else:
                 monto_prima_anti = dias_prima * base_prima
 
-            # Suma de todos los conceptos
-            total = sal_dev + monto_aguinaldo + monto_vac + monto_p_vaca + monto_90 + monto_prima_anti + monto_20_dias
+            # 8. Extrae el Concepto Extra (Ej: Fondo de Ahorro).
+            otras_concepto = ent_otras_percep_concepto.value if ent_otras_percep_concepto.value.strip() else "Fondo de Ahorro"
+            try:
+                otras_monto = float(ent_otras_percep_monto.value or 0)
+            except ValueError:
+                otras_monto = 0.0 # Si el usuario pone letras en la caja de dinero, lo convierte a 0 limpio.
+
+            # 9. Suma Final.
+            total = sal_dev + monto_aguinaldo + monto_vac + monto_p_vaca + monto_90 + monto_prima_anti + monto_20_dias + otras_monto
             
-            # Formateo del ticket final en pantalla (Limpiaste los signos '=')
+            # 10. Formato del "Ticket" visual en la caja negra.
             res_txt.value = (
                 f"TIPO: {motivo.upper()}\n"
                 f"--------------------------\n"
@@ -108,127 +110,139 @@ def main(page: ft.Page):
                 f"- Ind. 90 días:    ${monto_90:,.2f}\n"
                 f"- Ind. 20 días:    ${monto_20_dias:,.2f}\n"
                 f"- Prima Antigüed.: ${monto_prima_anti:,.2f}\n"
+                f"- {otras_concepto}: ${otras_monto:,.2f}\n"
                 f"--------------------------\n"
                 f"TOTAL GLOBAL: ${total:,.2f}"
             )
-            # Refresca la interfaz con los nuevos valores
-            page.update()
+            page.update() # Ordena a la pantalla que aplique todos los cambios calculados.
+            
         except:
-            # Mensaje por defecto si los datos están incompletos o mal formateados
+            # Si el usuario está borrando una caja y se queda vacía momentáneamente, muestra esto en lugar de cerrarse.
             res_txt.value = "Esperando datos completos..."
             page.update()
 
     # ======================================================================================
-    # GENERADOR DE PDF Y MANEJO DE ARCHIVOS
+    # GENERADOR DE REPORTES PDF
+    # Esta sección ensambla pieza por pieza el documento físico que se guarda en el celular.
     # ======================================================================================
     def generar_pdf(e):
         try:
-            # Inicia el documento PDF
-            pdf = FPDF()
-            pdf.add_page()
+            pdf = FPDF() # Inicia el creador de PDF
+            pdf.add_page() # Crea la primera hoja blanca
             
-            # Configura fuente y título del reporte
-            pdf.set_font("Arial", "B", 14)
-            pdf.cell(0, 10, "Lic. Susana García García", ln=True)
+            # --- SECCIÓN DE ENCABEZADO ---
+            pdf.set_font("Arial", "B", 14) # B = Bold (Negrita), Tamaño 14.
+            pdf.cell(0, 8, "Lic. Susana García García", ln=True) # ln=True significa: al terminar de escribir, salta un renglón.
             
-            # Cambia a fuente normal para el cuerpo del texto
+            pdf.set_font("Arial", "", 12) # Formato normal (sin negritas), Tamaño 10.
+            pdf.cell(0, 5, "Cel: 33-13-86-5225", ln=True)
+
+            pdf.ln(3) # ln() sin texto inserta otro espacio vertical vacío decorativo.
+
+            # NUEVO: Ciudad agregada.
+            pdf.cell(0, 5, "Guadalajara, Jalisco. México", ln=True)
+            
+            # NUEVO: Captura la fecha y hora exacta del sistema en ese segundo.
+            fecha_hora_actual = datetime.datetime.now().strftime("%d/%m/%Y a las %H:%M:%S")
+            pdf.cell(0, 5, f"Generado el: {fecha_hora_actual}", ln=True)
+            
+            pdf.ln(3) # ln() sin texto inserta un espacio vertical vacío decorativo.
+            pdf.ln(3) # ln() sin texto inserta otro espacio vertical vacío decorativo.
+
+            # --- SECCIÓN DE DATOS SALARIALES ---
+            pdf.set_font("Arial", "B", 11)
+            texto_sd = lbl_sd_calculado.value.replace("Sueldo Diario", "Ultimo Salario Base Diario")
+            pdf.cell(0, 7, texto_sd, ln=True)
+            pdf.ln(3) # ln() sin texto inserta otro espacio vertical vacío decorativo.
+            
+            # --- SECCIÓN DE RESULTADOS ---
             pdf.set_font("Arial", "", 11)
-            
-            # Reemplaza acentos para evitar errores de codificación en FPDF
+            # FPDF original tiene problemas con letras con acentos; esta línea las convierte a letras sin acento.
             texto = res_txt.value.replace("ó","o").replace("á","a").replace("í","i").replace("ú","u").replace("é","e").replace("ñ","n")
             
-            # Imprime cada línea del resultado en el PDF
+            # Corta el texto de resultados renglón por renglón y los va pegando en el PDF secuencialmente.
             for linea in texto.split('\n'):
                 pdf.cell(0, 7, linea, ln=True)
                 
-            # Genera un nombre de archivo único usando la hora y segundos actuales
-            nombre = f"Reporte_SG_{datetime.datetime.now().strftime('%H%M%S')}.pdf"
+            # Construye un nombre único usando la hora y los segundos para no sobreescribir otros PDFs.
+            nombre = f"Reporte_YS_{datetime.datetime.now().strftime('%H%M%S')}.pdf"
             
-            # --- RUTINA PARA GUARDAR EN LA CARPETA PÚBLICA DEL CELULAR ---
-            # Ruta estándar de Android para la carpeta "Descargas"
-            ruta_android = "/storage/emulated/0/Download"
+            # Configuración de rutas (Carpetas) donde se guardará.
+            ruta_android = "/storage/emulated/0/Download" # Carpeta de "Descargas" de Android.
             
-            # Verificamos si existe la carpeta de Android
             if os.path.exists(ruta_android):
-                # Si existe, unimos la ruta de descargas con el nombre del archivo
-                ruta_pdf = os.path.join(ruta_android, nombre)
+                ruta_pdf = os.path.join(ruta_android, nombre) # Si existe la carpeta de Android, guárdalo ahí.
             else:
-                # Si no es Android (es Windows de prueba), lo guarda donde esté el archivo Python
-                ruta_pdf = os.path.join(os.getcwd(), nombre)
+                ruta_pdf = os.path.join(os.getcwd(), nombre) # Si está en PC, guárdalo en la carpeta del proyecto.
             
-            # Guarda físicamente el archivo PDF en la memoria
-            pdf.output(ruta_pdf)
+            pdf.output(ruta_pdf) # Comando final que ensambla físicamente el documento.
             
-            # --- RUTINA PARA INTENTAR ABRIR EL ARCHIVO AUTOMÁTICAMENTE ---
-            # Si estamos en Windows, usamos el comando nativo del sistema operativo
+            # Inteligencia para abrir el PDF recién creado.
             if sys.platform == "win32":
-                os.startfile(ruta_pdf)
+                os.startfile(ruta_pdf) # Abrir en Windows.
             else:
-                # Si estamos en Android, pedimos a la app que lance la URL local del archivo
-                page.launch_url(f"file://{ruta_pdf}")
+                page.launch_url(f"file://{ruta_pdf}") # Abrir en Android usando el visor PDF del usuario.
             
-            # Avisamos en la pantalla negra que todo salió bien y mostramos dónde quedó guardado
+            # Confirmación de éxito en la caja negra.
             res_txt.value += f"\n\n[SISTEMA]: PDF guardado exitosamente en:\nDescargas / {nombre}"
             page.update()
             
         except Exception as ex:
-            # Si falla (por ejemplo, si Android niega el permiso), avisamos el error
             res_txt.value += f"\n\n[ERROR AL GENERAR/GUARDAR]: {str(ex)}"
             page.update()
 
     # ======================================================================================
     # DECLARACIÓN DE COMPONENTES DE LA INTERFAZ
+    # Aquí se "dibujan" en la memoria todas las cajitas, listas y textos.
     # ======================================================================================
-    # Campos de texto para las fechas con diseño estandarizado
     ent_inicio = ft.TextField(label="Fecha Ingreso (DD/MM/AAAA):", value="01/01/2023", on_change=actualizar_todo, border_color=COLOR_BORDE)
     ent_fin = ft.TextField(label="Fecha Baja (DD/MM/AAAA):", value=datetime.datetime.now().strftime("%d/%m/%Y"), on_change=actualizar_todo, border_color=COLOR_BORDE)
     
-    # Menú desplegable para seleccionar cada cuándo se paga
     seg_pago = ft.Dropdown(label="Frecuencia de Pago", options=[ft.dropdown.Option("Mensual"), ft.dropdown.Option("Quincenal"), ft.dropdown.Option("Semanal"), ft.dropdown.Option("Diario")], value="Diario", border_color=COLOR_BORDE)
     seg_pago.on_change = actualizar_todo
 
-    # Campos monetarios
     ent_monto = ft.TextField(label="Monto:", value="500", on_change=actualizar_todo, border_color=COLOR_BORDE)
-    ent_smin = ft.TextField(label="Salario Mínimo Oficial:", value="315.04", on_change=actualizar_todo, border_color=COLOR_BORDE)
     
-    # Etiqueta que muestra el sueldo diario calculado en tiempo real
+    # NUEVO: Inyectamos el valor de nuestra variable global directamente aquí adentro (str convierte el número a texto).
+    ent_smin = ft.TextField(label="Salario Mínimo Oficial:", value=str(SALARIO_MINIMO_ACTUAL), on_change=actualizar_todo, border_color=COLOR_BORDE)
+    
     lbl_sd_calculado = ft.Text("Sueldo Diario: $0.00", weight="bold", color="green")
 
-    # Menú para elegir si fue despido o renuncia
     combo_motivo = ft.Dropdown(label="3. MOTIVO DE SALIDA", options=[ft.dropdown.Option("Despido Injustificado"), ft.dropdown.Option("Despido Justificado"), ft.dropdown.Option("Renuncia Voluntaria")], value="Despido Injustificado", border_color=COLOR_BORDE)
     combo_motivo.on_change = actualizar_todo
 
-    # Checkbox para añadir los 20 días por año, y etiquetas de resultados de antigüedad
     chk_20_dias = ft.Checkbox(label="Aplicar 20 días/año", value=False, on_change=actualizar_todo)
     lbl_anti_1 = ft.Text("---")
     lbl_anti_2 = ft.Text("---", weight="bold", color="orange")
 
-    # Variables de prestaciones
     ent_agui_empresa = ft.TextField(label="Días Aguinaldo Empresa:", value="15", on_change=actualizar_todo, border_color=COLOR_BORDE)
     ent_vac_adeudo = ft.TextField(label="Días Vac. Adeudo:", value="0", on_change=actualizar_todo, border_color=COLOR_BORDE)
     ent_sal_devengados = ft.TextField(label="Salarios Devengados $:", value="0", on_change=actualizar_todo, border_color=COLOR_BORDE)
     ent_porc_prima = ft.TextField(label="% Prima Vacacional:", value="25", on_change=actualizar_todo, border_color=COLOR_BORDE)
 
-    # Pantalla negra tipo "consola" que muestra el ticket final
+    ent_otras_percep_concepto = ft.TextField(label="Otras Percepciones (concepto):", value="Fondo de Ahorro", on_change=actualizar_todo, border_color=COLOR_BORDE)
+    ent_otras_percep_monto = ft.TextField(label="Cantidad $:", value="0", on_change=actualizar_todo, border_color=COLOR_BORDE)
+
     res_txt = ft.TextField(multiline=True, read_only=True, min_lines=12, bgcolor="black", color="white", text_style=ft.TextStyle(font_family="Courier New"))
 
-    # Botón principal para generar el PDF (naranja fuerte con letras azules)
     btn_pdf = ft.ElevatedButton(
         "GENERAR REPORTE PDF", 
         icon="picture_as_pdf", 
         on_click=generar_pdf, 
         bgcolor="orange_900", 
         color="blue",
-        elevation=5, # Le da una ligera sombra al botón para que resalte
+        elevation=5, 
         style=ft.ButtonStyle(text_style=ft.TextStyle(weight="bold"))
     )
 
     # ======================================================================================
-    # CONSTRUCCIÓN DE LA PÁGINA (Añadiendo todo a la pantalla)
+    # CONSTRUCCIÓN VISUAL DE LA PÁGINA (PAGE.ADD)
+    # Aquí agarramos todas las piezas de arriba y las pegamos físicamente en la pantalla
+    # en el orden exacto de arriba hacia abajo.
     # ======================================================================================
     page.add(
         ft.Text("Liquidación Laboral Pro - SG", size=22, weight="bold"),
-        ft.Divider(),
+        ft.Divider(), # Dibuja una línea gris horizontal de separación.
         
         ft.Text("1. PERIODO", weight="bold"),
         ent_inicio, ent_fin,
@@ -244,12 +258,13 @@ def main(page: ft.Page):
         
         ft.Text("4. CONCEPTOS VARIABLES", weight="bold"),
         ent_agui_empresa, ent_vac_adeudo, ent_sal_devengados, ent_porc_prima,
+        ent_otras_percep_concepto, ent_otras_percep_monto,
         ft.Divider(),
         
         ft.Text("5. RESULTADOS", weight="bold"),
         res_txt,
         
-        # Contenedor que centra el botón de PDF en la parte inferior
+        # Un "Container" actúa como una caja invisible que nos permite centrar el botón con 'alignment'.
         ft.Container(
             content=btn_pdf, 
             padding=20, 
@@ -257,8 +272,12 @@ def main(page: ft.Page):
         )
     )
     
-    # Se ejecuta la función matemática una vez al inicio para llenar los campos iniciales
+    # Esta línea final le dice a la app que corra los cálculos matemáticos al instante de abrirse
+    # por primera vez para que las cajitas negras no empiecen vacías.
     actualizar_todo()
 
-# Punto de entrada de la aplicación
+# ======================================================================================
+# INICIO DEL MOTOR DE LA APLICACIÓN
+# Esta es la instrucción final que le dice a Flet que encienda los motores y lea tu función 'main'.
+# ======================================================================================
 ft.app(target=main)
