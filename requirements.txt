@@ -1,3 +1,4 @@
 flet
-fpdf
+fpdf2
 python-dateutil
+certifi
