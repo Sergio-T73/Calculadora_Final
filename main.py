@@ -176,17 +176,19 @@ def main(page: ft.Page):
                 ruta_pdf = os.path.join(os.getcwd(), nombre) # Si está en PC, guárdalo en la carpeta del proyecto.
             
             pdf.output(ruta_pdf) # Comando final que ensambla físicamente el documento.
-            
-            # Inteligencia para abrir el PDF recién creado.
+
+            # En Windows abre el PDF automático; en Android evitamos page.launch_url
+            # porque Flet 1.x ya no expone ese atributo en Page y lanzaba excepción.
             if sys.platform == "win32":
                 os.startfile(ruta_pdf) # Abrir en Windows.
+                mensaje_extra = ""
             else:
-                page.launch_url(f"file://{ruta_pdf}") # Abrir en Android usando el visor PDF del usuario.
-            
+                mensaje_extra = "\nÁbrelo desde tu carpeta Descargas / Archivos."
+
             # Confirmación de éxito en la caja negra.
-            res_txt.value += f"\n\n[SISTEMA]: PDF guardado exitosamente en:\nDescargas / {nombre}"
+            res_txt.value += f"\n\n[SISTEMA]: PDF guardado exitosamente en:\nDescargas / {nombre}{mensaje_extra}"
             page.update()
-            
+
         except Exception as ex:
             res_txt.value += f"\n\n[ERROR AL GENERAR/GUARDAR]: {str(ex)}"
             page.update()
