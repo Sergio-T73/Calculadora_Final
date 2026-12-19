@@ -225,7 +225,7 @@ def main(page: ft.Page):
 
     res_txt = ft.TextField(multiline=True, read_only=True, min_lines=12, bgcolor="black", color="white", text_style=ft.TextStyle(font_family="Courier New"))
 
-    btn_pdf = ft.ElevatedButton(
+    btn_pdf = ft.Button(
         "GENERAR REPORTE PDF", 
         icon="picture_as_pdf", 
         on_click=generar_pdf, 
