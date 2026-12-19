@@ -165,7 +165,7 @@ def main(page: ft.Page):
                 pdf.cell(0, 7, linea, ln=True)
                 
             # Construye un nombre único usando la hora y los segundos para no sobreescribir otros PDFs.
-            nombre = f"Reporte_YS_{datetime.datetime.now().strftime('%H%M%S')}.pdf"
+            nombre = f"Reporte_SG_{datetime.datetime.now().strftime('%H%M%S')}.pdf"
             
             # Configuración de rutas (Carpetas) donde se guardará.
             ruta_android = "/storage/emulated/0/Download" # Carpeta de "Descargas" de Android.
