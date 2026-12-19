@@ -280,4 +280,4 @@ def main(page: ft.Page):
 # INICIO DEL MOTOR DE LA APLICACIÓN
 # Esta es la instrucción final que le dice a Flet que encienda los motores y lea tu función 'main'.
 # ======================================================================================
-ft.app(target=main)
+ft.run(main)
