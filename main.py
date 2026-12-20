@@ -244,64 +244,46 @@ def main(page: ft.Page):
     # ======================================================================================
     # FUNCIÓN: COMPARTIR O ABRIR EL ÚLTIMO PDF GENERADO (CON INTENTO DE FT.SHARE)
     # ======================================================================================
+    # ======================================================================================
+    # FUNCIÓN DE PRUEBA (DETECTOR): COMPARTIR / ABRIR PDF
+    # Como en Android no sabemos exactamente qué "piezas" de compartir trae tu versión de
+    # Flet, este código revisa qué nombres existen y los escribe en la caja negra.
+    # Así sabremos exactamente qué sí se puede usar sin adivinar.
+    # ======================================================================================
     def compartir_o_abrir_pdf(e):
         ruta = estado_pdf["ruta"]
         nombre = estado_pdf["nombre"]
 
-        # 1. Verifica que exista un PDF real en disco antes de intentar compartirlo.
+        # Revisamos que ya exista un PDF creado.
         if not ruta or not os.path.exists(ruta):
-            mostrar_aviso("Primero genera un reporte PDF con el botón de arriba.")
+            mostrar_aviso("Primero genera un reporte PDF.")
             return
 
-        # 2. En Windows abre el archivo directo con el visor predeterminado.
+        # En Windows se abre directo sin complicaciones.
         if sys.platform == "win32":
             try:
                 os.startfile(ruta)
-                mostrar_aviso(f"Abriendo {nombre}...")
                 return
             except Exception as ex:
-                res_txt.value += f"\n\n[ERROR AL ABRIR PDF]: {ex}"
+                res_txt.value += f"\n\n[ERROR WINDOWS]: {ex}"
                 page.update()
                 return
 
-        # 3. En Android: intenta usar el servicio Share de Flet 1.x si está disponible.
-        try:
-            if hasattr(ft, "Share") and hasattr(ft, "ShareFile"):
-                servicio_share = ft.Share()
-                # En Flet moderno, share_files recibe una lista de ShareFile.
-                # Se envuelve en try/except por si el método es asíncrono o cambia firma.
-                resultado = servicio_share.share_files(
-                    files=[ft.ShareFile(ruta)],
-                    title=f"Compartir {nombre}",
-                    text=f"Reporte de liquidación: {nombre}",
-                )
-                # Si devuelve una corrutina/awaitable, lo registramos en consola para avisar.
-                if hasattr(resultado, "__await__"):
-                    page.run_task(lambda: resultado)
-                mostrar_aviso(f"Abriendo menú para {nombre}...")
-                return
-        except Exception as ex:
-            res_txt.value += f"\n\n[AVISO SHARE]: No se pudo abrir menú nativo ({ex})."
+        # --- DETECTOR PARA ANDROID ---
+        # 1. Buscamos en 'ft' (la librería principal) palabras relacionadas con compartir o servicios.
+        piezas_ft = [x for x in dir(ft) if "share" in x.lower() or "service" in x.lower() or "launch" in x.lower()]
+        # 2. Buscamos en 'page' (la pantalla) palabras relacionadas con compartir, abrir o portapapeles.
+        piezas_page = [x for x in dir(page) if "share" in x.lower() or "launch" in x.lower() or "clip" in x.lower() or "url" in x.lower()]
 
-        # 4. Respaldo seguro: si este APK no trae ft.Share, mantiene el aviso y ruta.
-        try:
-            if hasattr(page, "set_clipboard"):
-                page.set_clipboard(ruta)
-                copiado_txt = " (ruta copiada al portapapeles)"
-            else:
-                copiado_txt = ""
-
-            res_txt.value += (
-                f"\n\n[COMPARTIR PDF]: Archivo listo -> {nombre}{copiado_txt}\n"
-                f"Ruta: {ruta}\n"
-                f"Tip: Abre WhatsApp/Correo o 'Archivos > Descargas' y adjunta {nombre}."
-            )
-            page.update()
-            mostrar_aviso(f"PDF listo: {nombre}")
-        except Exception as ex:
-            res_txt.value += f"\n\n[ERROR AL COMPARTIR]: {ex}"
-            page.update()
-   
+        res_txt.value += (
+            f"\n\n[DIAGNÓSTICO ANDROID]\n"
+            f"Archivo: {nombre}\n"
+            f"En ft: {piezas_ft}\n"
+            f"En page: {piezas_page}\n"
+        )
+        page.update()
+        mostrar_aviso("Diagnóstico escrito en la caja negra.")
+ 
     # ======================================================================================
     # DECLARACIÓN DE COMPONENTES DE LA INTERFAZ
     # Aquí se "dibujan" en la memoria todas las cajitas, listas y textos.
