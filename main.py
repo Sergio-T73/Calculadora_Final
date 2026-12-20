@@ -245,21 +245,21 @@ def main(page: ft.Page):
     # FUNCIÓN: COMPARTIR O ABRIR EL ÚLTIMO PDF GENERADO (CON INTENTO DE FT.SHARE)
     # ======================================================================================
     # ======================================================================================
-    # FUNCIÓN DE PRUEBA (DETECTOR): COMPARTIR / ABRIR PDF
-    # Como en Android no sabemos exactamente qué "piezas" de compartir trae tu versión de
-    # Flet, este código revisa qué nombres existen y los escribe en la caja negra.
-    # Así sabremos exactamente qué sí se puede usar sin adivinar.
+    # COMPARTIR / ABRIR PDF (USANDO FT.SHARE + FT.SHAREFILE EN MODO ASÍNCRONO)
+    # Como el diagnóstico confirmó que 'Share' y 'ShareFile' sí existen en tu APK,
+    # usamos 'async def' y 'await' para darle tiempo a Android de abrir el menú.
     # ======================================================================================
-    def compartir_o_abrir_pdf(e):
+    async def compartir_o_abrir_pdf(e):
+        # Recuperamos la ruta y el nombre del último PDF guardado.
         ruta = estado_pdf["ruta"]
         nombre = estado_pdf["nombre"]
 
-        # Revisamos que ya exista un PDF creado.
+        # 1. Validamos que exista el archivo antes de intentar compartirlo.
         if not ruta or not os.path.exists(ruta):
             mostrar_aviso("Primero genera un reporte PDF.")
             return
 
-        # En Windows se abre directo sin complicaciones.
+        # 2. En Windows abrimos el PDF directo con el visor predeterminado.
         if sys.platform == "win32":
             try:
                 os.startfile(ruta)
@@ -269,20 +269,46 @@ def main(page: ft.Page):
                 page.update()
                 return
 
-        # --- DETECTOR PARA ANDROID ---
-        # 1. Buscamos en 'ft' (la librería principal) palabras relacionadas con compartir o servicios.
-        piezas_ft = [x for x in dir(ft) if "share" in x.lower() or "service" in x.lower() or "launch" in x.lower()]
-        # 2. Buscamos en 'page' (la pantalla) palabras relacionadas con compartir, abrir o portapapeles.
-        piezas_page = [x for x in dir(page) if "share" in x.lower() or "launch" in x.lower() or "clip" in x.lower() or "url" in x.lower()]
+        # 3. En Android: creamos el servicio Share y enviamos el archivo con 'await'.
+        try:
+            servicio_share = ft.Share()
 
-        res_txt.value += (
-            f"\n\n[DIAGNÓSTICO ANDROID]\n"
-            f"Archivo: {nombre}\n"
-            f"En ft: {piezas_ft}\n"
-            f"En page: {piezas_page}\n"
-        )
-        page.update()
-        mostrar_aviso("Diagnóstico escrito en la caja negra.")
+            # Intentamos construir ShareFile (algunas versiones aceptan la ruta directa
+            # y otras por nombre de parámetro 'path='; por eso ponemos un respaldo).
+            try:
+                archivo = ft.ShareFile(ruta)
+            except TypeError:
+                archivo = ft.ShareFile(path=ruta)
+
+            # Llamamos a share_files esperando la respuesta de Android.
+            # Si en tu build el método se llama distinto, el 'except' evitará que se cierre.
+            if hasattr(servicio_share, "share_files"):
+                await servicio_share.share_files(
+                    files=[archivo],
+                    title=f"Compartir {nombre}",
+                    text=f"Reporte de liquidación: {nombre}",
+                )
+            elif hasattr(servicio_share, "share"):
+                await servicio_share.share(
+                    files=[archivo],
+                    subject=f"Compartir {nombre}",
+                    text=f"Reporte de liquidación: {nombre}",
+                )
+            else:
+                raise AttributeError("Share no expone share_files ni share en este build.")
+
+            mostrar_aviso(f"Menú de compartir abierto para {nombre}.")
+            return
+
+        except Exception as ex:
+            # Respaldo seguro: si Android bloquea la ruta /storage/emulated/0/Download
+            # para compartir directo (algo muy común en Android moderno), te avisamos aquí.
+            res_txt.value += (
+                f"\n\n[AVISO COMPARTIR]: {ex}\n"
+                f"Archivo guardado en Descargas / {nombre}"
+            )
+            page.update()
+            mostrar_aviso("No se pudo abrir el menú nativo; revisa Descargas.")
  
     # ======================================================================================
     # DECLARACIÓN DE COMPONENTES DE LA INTERFAZ
