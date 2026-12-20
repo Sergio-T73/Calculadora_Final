@@ -18,7 +18,7 @@ def main(page: ft.Page):
     # CONFIGURACIÓN ESTÉTICA GLOBAL DE LA PÁGINA
     # Aquí definimos cómo se verá la "ventana" de nuestra aplicación.
     # ======================================================================================
-    page.title = "Calculadora Laboral Pro - SG"  # Título de la app.
+    page.title = "Calculadora Laboral Pro - YS"  # Título de la app.
     page.theme_mode = ft.ThemeMode.SYSTEM  # Se adapta si el celular está en modo oscuro o claro.
     page.window_width = 400  # Ancho base.
     page.window_height = 800  # Alto base.
@@ -34,8 +34,8 @@ def main(page: ft.Page):
     # "COMPARTIR / ABRIR PDF", el programa sabrá exactamente qué archivo debe usar.
     # ======================================================================================
     estado_pdf = {
-        "ruta": None,    # Aquí se guardará algo como: /storage/emulated/0/Download/Reporte_SG_123045.pdf
-        "nombre": None,  # Aquí se guardará solo el nombre: Reporte_SG_123045.pdf
+        "ruta": None,    # Aquí se guardará algo como: /storage/emulated/0/Download/Reporte_YS_123045.pdf
+        "nombre": None,  # Aquí se guardará solo el nombre: Reporte_YS_123045.pdf
     }
 
     # ======================================================================================
@@ -166,10 +166,10 @@ def main(page: ft.Page):
 
             # --- SECCIÓN DE ENCABEZADO ---
             pdf.set_font("Arial", "B", 14)  # B = Bold (Negrita), Tamaño 14.
-            pdf.cell(0, 8, "Lic. Susana García García", ln=True)  # ln=True significa: al terminar de escribir, salta un renglón.
+            pdf.cell(0, 8, "Lic. Yonovhan Sael Rodríguez García", ln=True)  # ln=True significa: al terminar de escribir, salta un renglón.
 
             pdf.set_font("Arial", "", 12)  # Formato normal (sin negritas), Tamaño 12.
-            pdf.cell(0, 5, "Cel: 33-13-86-5225", ln=True)
+            pdf.cell(0, 5, "Cel: 386-100-1220", ln=True)
 
             pdf.ln(3)  # ln() sin texto inserta otro espacio vertical vacío decorativo.
 
@@ -203,7 +203,7 @@ def main(page: ft.Page):
                 pdf.cell(0, 7, linea, ln=True)
 
             # Construye un nombre único usando la hora y los segundos para no sobreescribir otros PDFs.
-            nombre = f"Reporte_SG_{datetime.datetime.now().strftime('%H%M%S')}.pdf"
+            nombre = f"Reporte_YS_{datetime.datetime.now().strftime('%H%M%S')}.pdf"
 
             # Configuración de rutas (Carpetas) donde se guardará.
             ruta_android = "/storage/emulated/0/Download"  # Carpeta de "Descargas" de Android.
@@ -370,7 +370,7 @@ def main(page: ft.Page):
     # en el orden exacto de arriba hacia abajo.
     # ======================================================================================
     page.add(
-        ft.Text("Liquidación Laboral Pro - SG", size=22, weight="bold"),
+        ft.Text("Liquidación Laboral Pro - YS", size=22, weight="bold"),
         ft.Divider(),  # Dibuja una línea gris horizontal de separación.
 
         ft.Text("1. PERIODO", weight="bold"),
