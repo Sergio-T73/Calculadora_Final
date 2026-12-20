@@ -241,17 +241,19 @@ def main(page: ft.Page):
     # [NUEVO] FUNCIÓN: COMPARTIR O ABRIR EL ÚLTIMO PDF GENERADO
     # Esta función se ejecuta al presionar el nuevo botón "COMPARTIR / ABRIR PDF".
     # ======================================================================================
+    # ======================================================================================
+    # FUNCIÓN: COMPARTIR O ABRIR EL ÚLTIMO PDF GENERADO (CON INTENTO DE FT.SHARE)
+    # ======================================================================================
     def compartir_o_abrir_pdf(e):
-        # Recuperamos los datos del último PDF guardado en nuestra memoria.
         ruta = estado_pdf["ruta"]
         nombre = estado_pdf["nombre"]
 
-        # 1. Seguridad: Si todavía no se ha creado ningún PDF, avisamos y nos detenemos.
+        # 1. Verifica que exista un PDF real en disco antes de intentar compartirlo.
         if not ruta or not os.path.exists(ruta):
             mostrar_aviso("Primero genera un reporte PDF con el botón de arriba.")
             return
 
-        # 2. Si estás probando en Windows, lo abre directamente con tu lector de PDF.
+        # 2. En Windows abre el archivo directo con el visor predeterminado.
         if sys.platform == "win32":
             try:
                 os.startfile(ruta)
@@ -262,8 +264,26 @@ def main(page: ft.Page):
                 page.update()
                 return
 
-        # 3. En Android: verificamos si esta versión de Flet permite copiar la ruta
-        #    al portapapeles usando hasattr() para evitar el error 'AttributeError'.
+        # 3. En Android: intenta usar el servicio Share de Flet 1.x si está disponible.
+        try:
+            if hasattr(ft, "Share") and hasattr(ft, "ShareFile"):
+                servicio_share = ft.Share()
+                # En Flet moderno, share_files recibe una lista de ShareFile.
+                # Se envuelve en try/except por si el método es asíncrono o cambia firma.
+                resultado = servicio_share.share_files(
+                    files=[ft.ShareFile(ruta)],
+                    title=f"Compartir {nombre}",
+                    text=f"Reporte de liquidación: {nombre}",
+                )
+                # Si devuelve una corrutina/awaitable, lo registramos en consola para avisar.
+                if hasattr(resultado, "__await__"):
+                    page.run_task(lambda: resultado)
+                mostrar_aviso(f"Abriendo menú para {nombre}...")
+                return
+        except Exception as ex:
+            res_txt.value += f"\n\n[AVISO SHARE]: No se pudo abrir menú nativo ({ex})."
+
+        # 4. Respaldo seguro: si este APK no trae ft.Share, mantiene el aviso y ruta.
         try:
             if hasattr(page, "set_clipboard"):
                 page.set_clipboard(ruta)
@@ -271,7 +291,6 @@ def main(page: ft.Page):
             else:
                 copiado_txt = ""
 
-            # Mostramos la información clara en la caja negra y en la barrita inferior.
             res_txt.value += (
                 f"\n\n[COMPARTIR PDF]: Archivo listo -> {nombre}{copiado_txt}\n"
                 f"Ruta: {ruta}\n"
@@ -282,7 +301,7 @@ def main(page: ft.Page):
         except Exception as ex:
             res_txt.value += f"\n\n[ERROR AL COMPARTIR]: {ex}"
             page.update()
-
+   
     # ======================================================================================
     # DECLARACIÓN DE COMPONENTES DE LA INTERFAZ
     # Aquí se "dibujan" en la memoria todas las cajitas, listas y textos.
